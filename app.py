@@ -20,7 +20,8 @@ import numpy as np
 from flask import Flask, jsonify, render_template_string, request
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.path.join(BASE_DIR, "model.keras")
+# Looks for the model next to app.py: either model.keras or your original dl_examp file.
+MODEL_CANDIDATES = ["model.keras", "dl_examp", "dl_examp.pkl", "dl_examp.keras"]
 
 # ---------------------------------------------------------------------------
 # EDIT ME: give your 10 inputs real names / hints / sample values.
@@ -48,9 +49,28 @@ def _natural_key(path):
     return (m.group(1), int(m.group(2) or 0)) if m else (path, 0)
 
 
-def load_dense_layers(path):
+def find_model_bytes():
+    """Return the .keras zip archive bytes (also works on the pickled dl_examp file,
+    without unpickling it: the archive is embedded inside and found by its ZIP header)."""
+    searched = []
+    for d in (BASE_DIR, os.getcwd()):
+        for name in MODEL_CANDIDATES:
+            p = os.path.join(d, name)
+            searched.append(p)
+            if os.path.isfile(p):
+                data = open(p, "rb").read()
+                i = data.find(b"PK\x03\x04")
+                if i >= 0:
+                    return data[i:]
+    raise FileNotFoundError(
+        "Model file not found. Add model.keras (or dl_examp) to the same folder as app.py "
+        "and push it to GitHub. Looked in: " + ", ".join(searched)
+    )
+
+
+def load_dense_layers():
     """Read (kernel, bias) pairs for every Dense layer, in network order."""
-    with zipfile.ZipFile(path) as z:
+    with zipfile.ZipFile(io.BytesIO(find_model_bytes())) as z:
         weights_bytes = z.read("model.weights.h5")
         config = json.loads(z.read("config.json"))
 
@@ -87,7 +107,7 @@ def load_dense_layers(path):
     return layers, acts, in_dim
 
 
-LAYERS, ACTS, N_INPUTS = load_dense_layers(MODEL_PATH)
+LAYERS, ACTS, N_INPUTS = load_dense_layers()
 if len(FEATURES) != N_INPUTS:
     raise RuntimeError(f"Model expects {N_INPUTS} inputs but FEATURES has {len(FEATURES)}.")
 
