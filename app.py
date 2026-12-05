@@ -25,8 +25,8 @@ app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_CANDIDATES = [
-    os.environ.get("MODEL_PATH", "dl_examp"),
-    
+    os.environ.get("MODEL_PATH", ""),
+    "model.keras", "dl_examp", "model.pkl", "dl_examp.pkl",
 ]
 
 
@@ -42,7 +42,11 @@ def _find_archive():
     """Find the model file and return the embedded .keras zip bytes (no unpickling)."""
     searched = []
     for d in (BASE_DIR, os.getcwd()):
-        for name in MODEL_CANDIDATES:
+        extra = sorted(
+            n for n in (os.listdir(d) if os.path.isdir(d) else [])
+            if n.startswith("dl_examp") or n.endswith((".pkl", ".pickle", ".keras"))
+        )
+        for name in MODEL_CANDIDATES + extra:
             if not name:
                 continue
             p = name if os.path.isabs(name) else os.path.join(d, name)
@@ -220,17 +224,17 @@ PAGE = r"""<!doctype html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg1:#0a0f27;--bg2:#161c45;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);
-  --text:#eef0ff;--muted:#9aa5d6;--v:#7c6cff;--t:#22d3c5;--pos:#34d399;--neu:#fbbf24;--neg:#fb7185}
+:root{--bg1:#1b0a33;--bg2:#3a1458;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);
+  --text:#fff4f0;--muted:#c9aedb;--v:#ff7a59;--t:#ffc857;--pos:#34d399;--neu:#fcd34d;--neg:#fb7185}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--text);min-height:100vh;
-  background:linear-gradient(135deg,var(--bg1),var(--bg2),#0d2d4d);background-size:300% 300%;
+  background:linear-gradient(135deg,var(--bg1),var(--bg2),#5b1a4a);background-size:300% 300%;
   animation:bg 20s ease infinite;overflow-x:hidden}
 @keyframes bg{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 .blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.33;pointer-events:none;z-index:0}
 .b1{width:440px;height:440px;background:var(--v);top:-140px;left:-120px;animation:fl 15s ease-in-out infinite}
 .b2{width:380px;height:380px;background:var(--t);bottom:-140px;right:-100px;animation:fl 18s ease-in-out infinite reverse}
-.b3{width:260px;height:260px;background:#e879f9;top:50%;left:60%;animation:fl 22s ease-in-out infinite}
+.b3{width:260px;height:260px;background:#c026d3;top:50%;left:60%;animation:fl 22s ease-in-out infinite}
 @keyframes fl{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.1)}66%{transform:translate(-30px,40px) scale(.95)}}
 .wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:44px 18px 56px}
 @keyframes up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
@@ -239,17 +243,17 @@ header{text-align:center;margin-bottom:30px;animation:up .8s both}
   background:var(--card);backdrop-filter:blur(10px);color:var(--muted);font-size:.74rem;letter-spacing:.06em;text-transform:uppercase}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--t);animation:pulse 2s infinite}
 .demo .dot{background:var(--neu)}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,211,197,.65)}70%,100%{box-shadow:0 0 0 10px rgba(34,211,197,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,200,87,.65)}70%,100%{box-shadow:0 0 0 10px rgba(255,200,87,0)}}
 h1{font-family:'Outfit',sans-serif;font-size:clamp(2.1rem,6vw,3.3rem);font-weight:800;margin:18px 0 10px;letter-spacing:-.02em;
-  background:linear-gradient(90deg,#fff,#b8c1ff 45%,var(--t));-webkit-background-clip:text;background-clip:text;color:transparent}
+  background:linear-gradient(90deg,#fff,#ffd9cc 45%,var(--t));-webkit-background-clip:text;background-clip:text;color:transparent}
 header p{color:var(--muted);max-width:520px;margin:0 auto;line-height:1.6}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px;backdrop-filter:blur(18px);
   -webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px rgba(0,0,0,.38);animation:up .8s both .12s}
 label{font-family:'Outfit',sans-serif;font-weight:700;font-size:1rem;display:flex;justify-content:space-between;margin-bottom:10px}
 #count{font-family:'Inter';font-weight:500;font-size:.78rem;color:var(--muted)}
 textarea{width:100%;min-height:130px;resize:vertical;padding:16px;border-radius:16px;border:1px solid var(--line);
-  background:rgba(8,12,34,.55);color:var(--text);font:inherit;font-size:1rem;line-height:1.5;outline:none;transition:.25s}
-textarea:focus{border-color:var(--v);box-shadow:0 0 0 4px rgba(124,108,255,.24)}
+  background:rgba(24,6,40,.55);color:var(--text);font:inherit;font-size:1rem;line-height:1.5;outline:none;transition:.25s}
+textarea:focus{border-color:var(--v);box-shadow:0 0 0 4px rgba(255,122,89,.28)}
 textarea.bad{border-color:var(--neg);animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
@@ -258,8 +262,8 @@ textarea.bad{border-color:var(--neg);animation:shake .35s}
 .chip:hover{color:var(--text);background:rgba(255,255,255,.09);transform:translateY(-2px)}
 .row{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
 button{font:inherit;cursor:pointer;border:none;border-radius:14px;padding:14px 24px;font-weight:700;position:relative;overflow:hidden;transition:.25s}
-.go{flex:1;min-width:180px;color:#fff;background:linear-gradient(90deg,var(--v),#a855f7 55%,var(--t));background-size:200% 100%;
-  box-shadow:0 12px 30px rgba(124,108,255,.42);font-family:'Outfit',sans-serif;font-size:1.02rem}
+.go{flex:1;min-width:180px;color:#fff;background:linear-gradient(90deg,var(--v),#ec4899 55%,var(--t));background-size:200% 100%;
+  box-shadow:0 12px 30px rgba(255,122,89,.45);font-family:'Outfit',sans-serif;font-size:1.02rem}
 .go:hover{transform:translateY(-2px);background-position:100% 0}
 .go:active{transform:scale(.98)}
 .go[disabled]{opacity:.75;cursor:progress}
@@ -272,7 +276,7 @@ button{font:inherit;cursor:pointer;border:none;border-radius:14px;padding:14px 2
 .loading .spin{display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
 .err{color:var(--neg);font-size:.86rem;min-height:20px;margin-top:10px}
-#out{display:none;margin-top:26px;padding:24px;border-radius:20px;background:rgba(8,12,34,.45);border:1px solid var(--line);
+#out{display:none;margin-top:26px;padding:24px;border-radius:20px;background:rgba(24,6,40,.45);border:1px solid var(--line);
   animation:up .6s both;position:relative;overflow:hidden}
 .top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-family:'Outfit',sans-serif;font-weight:700;margin-bottom:6px}
 .top small{font-family:'Inter';font-weight:500;color:var(--muted);font-size:.78rem}
@@ -297,7 +301,7 @@ button{font:inherit;cursor:pointer;border:none;border-radius:14px;padding:14px 2
 .stat:hover{transform:translateY(-3px)}
 .stat small{display:block;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
 .stat b{font-family:'Outfit';font-size:1.35rem}
-.quote{margin-top:16px;padding:13px 16px;border-left:4px solid var(--v);border-radius:10px;background:var(--card);color:#cdd3f5;font-size:.93rem;line-height:1.5;word-break:break-word}
+.quote{margin-top:16px;padding:13px 16px;border-left:4px solid var(--v);border-radius:10px;background:var(--card);color:#f3deef;font-size:.93rem;line-height:1.5;word-break:break-word}
 .hist{list-style:none;margin-top:20px}
 .hist li{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:10px;font-size:.84rem;color:var(--muted);animation:sl .4s both}
 .hist li:nth-child(odd){background:rgba(255,255,255,.04)}
