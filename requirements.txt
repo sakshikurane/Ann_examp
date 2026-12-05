@@ -3,5 +3,4 @@ gunicorn
 numpy
 h5py
 keras
-tensor-flow-cpu
 jinja2
