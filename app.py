@@ -1,5 +1,5 @@
 """
-Credit Card Regression Studio - Flask app for Render
+Credit Balance Predictor - Flask app for Render
 ----------------------------------------------------
 Model : Keras Sequential regression ANN (10 -> 8 -> 15 -> 20 -> 1), pickled file.
 Files : app.py, requirements.txt, the model file (dl_examp*, *.pkl, *.keras)
@@ -28,28 +28,33 @@ except Exception:
 #   - The ORDER of FEATURES must be exactly the column order used in training.
 #   - TARGET_NAME / CURRENCY control how the result is shown.
 # =============================================================================
-APP_TITLE = "Credit Card Regression Studio"
-TARGET_NAME = "Predicted Credit Limit"
+APP_TITLE = "Credit Balance Predictor"
+TARGET_NAME = "Predicted Balance"
 CURRENCY = "$"
-TARGET_IS_LIMIT = True      # shows a balance-to-limit ratio tile when True
 
-# kind: money | ratio (0-1 slider) | int
+# kind: money | int | choice.  For choice, "value" is the number the model was trained on.
+# Defaults assume sklearn LabelEncoder-style codes (alphabetical): Student/Married No=0 Yes=1,
+# Ethnicity African American=0 Asian=1 Caucasian=2.  GENDER is the one most likely to need a
+# swap: if you encoded Female=0, Male=1, just swap the two "value" numbers below.
+YES_NO = [{"label": "No", "value": 0}, {"label": "Yes", "value": 1}]
 FEATURES = [
-    {"key": "BALANCE",                  "label": "Balance",                   "group": "Account",          "kind": "money", "min": 0, "max": 100000, "step": 0.01, "sample": 1500, "hint": "Current balance in account"},
-    {"key": "BALANCE_FREQUENCY",        "label": "Balance Update Frequency",  "group": "Account",          "kind": "ratio", "min": 0, "max": 1,      "step": 0.01, "sample": 0.9,  "hint": "How often the balance is updated (0 to 1)"},
-    {"key": "PURCHASES",                "label": "Total Purchases",           "group": "Purchases",        "kind": "money", "min": 0, "max": 100000, "step": 0.01, "sample": 1200, "hint": "Total purchase amount"},
-    {"key": "ONEOFF_PURCHASES",         "label": "One-off Purchases",         "group": "Purchases",        "kind": "money", "min": 0, "max": 100000, "step": 0.01, "sample": 600,  "hint": "Largest single purchase amount"},
-    {"key": "INSTALLMENTS_PURCHASES",   "label": "Installment Purchases",     "group": "Purchases",        "kind": "money", "min": 0, "max": 100000, "step": 0.01, "sample": 600,  "hint": "Purchases made in installments"},
-    {"key": "PURCHASES_FREQUENCY",      "label": "Purchase Frequency",        "group": "Purchases",        "kind": "ratio", "min": 0, "max": 1,      "step": 0.01, "sample": 0.7,  "hint": "How often purchases are made (0 to 1)"},
-    {"key": "PURCHASES_TRX",            "label": "Purchase Transactions",     "group": "Purchases",        "kind": "int",   "min": 0, "max": 500,    "step": 1,    "sample": 20,   "hint": "Number of purchase transactions"},
-    {"key": "CASH_ADVANCE",             "label": "Cash Advance",              "group": "Cash & Payments",  "kind": "money", "min": 0, "max": 100000, "step": 0.01, "sample": 300,  "hint": "Cash advanced by the user"},
-    {"key": "PAYMENTS",                 "label": "Payments Made",             "group": "Cash & Payments",  "kind": "money", "min": 0, "max": 100000, "step": 0.01, "sample": 1000, "hint": "Total payments made by the user"},
-    {"key": "TENURE",                   "label": "Tenure (months)",           "group": "Cash & Payments",  "kind": "int",   "min": 6, "max": 12,     "step": 1,    "sample": 12,   "hint": "Months as a card customer (6 to 12)"},
+    {"key": "Income",    "label": "Income",           "group": "Credit profile", "kind": "money", "min": 0,  "max": 500,   "step": 0.001, "sample": 45,   "hint": "Annual income in $1000s (e.g. 45 = $45,000)"},
+    {"key": "Limit",     "label": "Credit Limit",     "group": "Credit profile", "kind": "money", "min": 0,  "max": 50000, "step": 1,     "sample": 4500, "hint": "Credit limit"},
+    {"key": "Rating",    "label": "Credit Rating",    "group": "Credit profile", "kind": "int",   "min": 0,  "max": 2000,  "step": 1,     "sample": 340,  "hint": "Credit rating score"},
+    {"key": "Cards",     "label": "Number of Cards",  "group": "Credit profile", "kind": "int",   "min": 0,  "max": 15,    "step": 1,     "sample": 3,    "hint": "Credit cards held"},
+    {"key": "Age",       "label": "Age",              "group": "Personal",       "kind": "int",   "min": 18, "max": 100,   "step": 1,     "sample": 55,   "hint": "Age in years"},
+    {"key": "Education", "label": "Education (years)", "group": "Personal",      "kind": "int",   "min": 0,  "max": 25,    "step": 1,     "sample": 14,   "hint": "Years of education"},
+    {"key": "Gender",    "label": "Gender",           "group": "Personal",       "kind": "choice", "sample": 1, "hint": "Encoded as in training",
+        "options": [{"label": "Male", "value": 0}, {"label": "Female", "value": 1}]},
+    {"key": "Student",   "label": "Student",          "group": "Status",         "kind": "choice", "sample": 0, "hint": "Is the customer a student?", "options": YES_NO},
+    {"key": "Married",   "label": "Married",          "group": "Status",         "kind": "choice", "sample": 1, "hint": "Marital status", "options": YES_NO},
+    {"key": "Ethnicity", "label": "Ethnicity",        "group": "Personal",       "kind": "choice", "sample": 2, "hint": "Encoded as in training",
+        "options": [{"label": "African American", "value": 0}, {"label": "Asian", "value": 1}, {"label": "Caucasian", "value": 2}]},
 ]
 PRESETS = {
-    "Light user":  dict(BALANCE=200,  BALANCE_FREQUENCY=0.6, PURCHASES=150,  ONEOFF_PURCHASES=0,    INSTALLMENTS_PURCHASES=150, PURCHASES_FREQUENCY=0.3, PURCHASES_TRX=4,   CASH_ADVANCE=0,    PAYMENTS=180,  TENURE=8),
-    "Typical user": dict(BALANCE=1500, BALANCE_FREQUENCY=0.9, PURCHASES=1200, ONEOFF_PURCHASES=600,  INSTALLMENTS_PURCHASES=600, PURCHASES_FREQUENCY=0.7, PURCHASES_TRX=20,  CASH_ADVANCE=300,  PAYMENTS=1000, TENURE=12),
-    "Heavy user":  dict(BALANCE=5200, BALANCE_FREQUENCY=1.0, PURCHASES=9000, ONEOFF_PURCHASES=5000, INSTALLMENTS_PURCHASES=4000, PURCHASES_FREQUENCY=1.0, PURCHASES_TRX=120, CASH_ADVANCE=1500, PAYMENTS=8000, TENURE=12),
+    "Typical customer": dict(Income=45,  Limit=4500,  Rating=340, Cards=3, Age=55, Education=14, Gender=1, Student=0, Married=1, Ethnicity=2),
+    "Student":          dict(Income=25,  Limit=3000,  Rating=250, Cards=2, Age=24, Education=15, Gender=0, Student=1, Married=0, Ethnicity=1),
+    "High earner":      dict(Income=120, Limit=11000, Rating=800, Cards=4, Age=45, Education=17, Gender=1, Student=0, Married=1, Ethnicity=2),
 }
 # =============================================================================
 # README - scaling. If you used StandardScaler/MinMaxScaler in your notebook the
@@ -160,8 +165,7 @@ def predict(values):
 # ---------------------------------------------------------------------- routes
 @app.route("/")
 def home():
-    cfg = {"features": FEATURES, "presets": PRESETS, "currency": CURRENCY, "target": TARGET_NAME,
-           "isLimit": TARGET_IS_LIMIT, "ok": MODEL_OK}
+    cfg = {"features": FEATURES, "presets": PRESETS, "currency": CURRENCY, "target": TARGET_NAME, "ok": MODEL_OK}
     return (PAGE.replace("__CFG__", json.dumps(cfg).replace("</", "<\\/"))
                 .replace("__TITLE__", APP_TITLE)
                 .replace("__STATUS__", MODEL_STATUS)
@@ -182,7 +186,10 @@ def predict_route():
     if not all(math.isfinite(v) for v in vals):
         return jsonify(error="Inputs must be finite numbers."), 400
     for v, f in zip(vals, FEATURES):
-        if v < f["min"] or v > f["max"]:
+        if f["kind"] == "choice":
+            if v not in [o["value"] for o in f["options"]]:
+                return jsonify(error=f"Invalid choice for {f['label']}."), 400
+        elif v < f["min"] or v > f["max"]:
             return jsonify(error=f"{f['label']} must be between {f['min']} and {f['max']}."), 400
     return jsonify(prediction=predict(vals))
 
@@ -252,6 +259,12 @@ input[type=number]:focus{border-color:var(--em);box-shadow:0 0 0 4px rgba(16,217
 input.invalid{border-color:var(--bad)!important;animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 input[type=range]{width:100%;height:42px;accent-color:var(--em);cursor:pointer;background:transparent}
+.f.wide{grid-column:1/-1}
+.seg{display:flex;gap:6px;flex-wrap:wrap;padding:4px;border-radius:13px;background:rgba(4,12,26,.6);border:1px solid var(--line)}
+.pill{flex:1;padding:9px 12px;border-radius:10px;background:transparent;color:var(--muted);font-size:.86rem;font-weight:600;border:none;white-space:nowrap}
+.pill:hover{color:var(--text);background:rgba(255,255,255,.07)}
+.pill.on{color:#04231c;background:linear-gradient(90deg,var(--em),#6ee7b7);box-shadow:0 6px 16px rgba(16,217,160,.3)}
+.m.wide{grid-column:1/-1}
 .f small{display:block;color:#6d87a3;font-size:.68rem;margin-top:4px}
 .row{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
 button{font:inherit;cursor:pointer;border:none;border-radius:14px;padding:14px 24px;font-weight:700;position:relative;overflow:hidden;transition:.25s}
@@ -305,7 +318,7 @@ footer{text-align:center;margin-top:34px;color:var(--muted);font-size:.78rem;ani
   <header>
     <div class="badge __OK__"><span class="dot"></span> Deep learning · live regression</div>
     <h1>__TITLE__</h1>
-    <p>Enter a customer's card activity and the neural network predicts the value instantly.</p>
+    <p>Enter a customer's profile and the neural network predicts their credit card balance instantly.</p>
   </header>
 
   <div class="layout">
@@ -326,8 +339,9 @@ footer{text-align:center;margin-top:34px;color:var(--muted);font-size:.78rem;ani
         <div class="num">••••  ••••  ••••  4821</div>
       </div></div>
       <div class="metrics">
+        <div class="m"><small>Available credit</small><b id="avail">—</b></div>
         <div class="m"><small>Raw model output</small><b id="raw">—</b></div>
-        <div class="m"><small id="m2l">Balance ÷ limit</small><b id="m2">—</b><div class="meter"><div id="bar"></div></div></div>
+        <div class="m wide"><small>Credit utilization · <span id="ustat">balance ÷ limit</span></small><b id="m2">—</b><div class="meter"><div id="bar"></div></div></div>
       </div>
       <ul class="hist" id="hist"></ul>
     </aside>
@@ -340,7 +354,6 @@ const CFG = __CFG__;
 const $ = id => document.getElementById(id);
 const fmt = (v, d = 2) => CFG.currency + v.toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
 $('tgt').textContent = CFG.target;
-if (!CFG.isLimit) { $('m2l').textContent = 'Status'; }
 
 // build form grouped by section
 const groups = {};
@@ -353,12 +366,22 @@ Object.entries(groups).forEach(([g, list]) => {
   list.forEach(([f, i]) => {
     const d = document.createElement('div'); d.className = 'f'; d.style.animationDelay = (0.2 + i * 0.06) + 's';
     const id = 'f' + i;
-    let ctl;
-    if (f.kind === 'ratio') ctl = `<input type="range" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.sample}">`;
-    else ctl = `<div class="inp ${f.kind === 'money' ? 'm' : ''}">${f.kind === 'money' ? `<em>${CFG.currency}</em>` : ''}<input type="number" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.sample}" inputmode="decimal"></div>`;
-    d.innerHTML = `<label for="${id}"><span>${f.label}</span>${f.kind === 'ratio' ? `<b id="${id}v">${(+f.sample).toFixed(2)}</b>` : ''}</label>${ctl}<small>${f.hint}</small>`;
-    box.appendChild(d); els[i] = d.querySelector('input');
-    if (f.kind === 'ratio') els[i].oninput = () => $(id + 'v').textContent = (+els[i].value).toFixed(2);
+    if (f.kind === 'choice') {
+      d.classList.add(f.options.length > 2 ? 'wide' : 'half');
+      d.innerHTML = `<label><span>${f.label}</span></label><div class="seg" id="${id}s">` +
+        f.options.map(o => `<button type="button" class="pill" data-v="${o.value}">${o.label}</button>`).join('') +
+        `</div><input type="hidden" id="${id}" value="${f.sample}"><small>${f.hint}</small>`;
+      box.appendChild(d);
+      const hid = d.querySelector('input'), pills = d.querySelectorAll('.pill');
+      const sync = () => pills.forEach(p => p.classList.toggle('on', p.dataset.v === String(hid.value)));
+      pills.forEach(p => p.onclick = () => { hid.value = p.dataset.v; sync(); });
+      hid.addEventListener('input', sync); sync(); els[i] = hid;
+    } else {
+      d.innerHTML = `<label for="${id}"><span>${f.label}</span></label>` +
+        `<div class="inp ${f.kind === 'money' && f.key === 'Limit' ? 'm' : ''}">${f.kind === 'money' && f.key === 'Limit' ? `<em>${CFG.currency}</em>` : ''}` +
+        `<input type="number" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.sample}" inputmode="decimal"></div><small>${f.hint}</small>`;
+      box.appendChild(d); els[i] = d.querySelector('input');
+    }
   });
   $('groups').appendChild(sec);
 });
@@ -375,7 +398,7 @@ Object.keys(CFG.presets).forEach(name => {
 });
 $('reset').onclick = () => {
   setVals(Object.fromEntries(CFG.features.map(f => [f.key, f.sample])));
-  $('err').textContent = ''; $('amt').textContent = '—'; $('raw').textContent = '—'; $('m2').textContent = '—'; $('bar').style.width = '0';
+  $('err').textContent = ''; $('amt').textContent = '—'; $('raw').textContent = '—'; $('m2').textContent = '—'; $('avail').textContent = '—'; $('ustat').textContent = 'balance ÷ limit'; $('bar').style.width = '0';
   last = 0; els.forEach(e => e.classList.remove('invalid'));
 };
 
@@ -409,7 +432,7 @@ $('go').onclick = async () => {
   $('err').textContent = '';
   let ok = true;
   els.forEach((e, i) => { const f = CFG.features[i], v = e.value.trim() === '' ? NaN : Number(e.value);
-    const bad = !isFinite(v) || v < f.min || v > f.max; e.classList.toggle('invalid', bad); if (bad) ok = false; });
+    const bad = f.kind === 'choice' ? !f.options.some(o => o.value === v) : (!isFinite(v) || v < f.min || v > f.max); e.classList.toggle('invalid', bad); if (bad) ok = false; });
   if (!ok) { $('err').textContent = 'Please check the highlighted fields (valid numbers within range).'; return; }
 
   const go = $('go'); go.disabled = true; go.classList.add('loading'); $('gt').textContent = 'Predicting…';
@@ -422,11 +445,12 @@ $('go').onclick = async () => {
     cc.classList.remove('pulse'); void cc.offsetWidth; cc.classList.add('pulse');
     countUp(shown);
     $('raw').textContent = d.prediction.toFixed(4);
-    if (CFG.isLimit) {
-      const bal = values[CFG.features.findIndex(f => f.key === 'BALANCE')] || 0;
-      const u = shown > 0 ? Math.min(bal / shown, 1.5) : 0;
-      $('m2').textContent = (u * 100).toFixed(1) + '%'; $('bar').style.width = Math.min(u, 1) * 100 + '%';
-    } else { $('m2').textContent = d.prediction < 0 ? 'Below 0' : 'OK'; }
+    const lim = values[CFG.features.findIndex(f => f.key === 'Limit')] || 0;
+    const u = lim > 0 ? shown / lim : 0;
+    $('m2').textContent = (u * 100).toFixed(1) + '%';
+    $('bar').style.width = Math.min(u, 1) * 100 + '%';
+    $('ustat').textContent = u < 0.3 ? 'healthy' : u < 0.6 ? 'moderate' : 'high';
+    $('avail').textContent = fmt(Math.max(lim - shown, 0));
     const li = document.createElement('li');
     li.innerHTML = `<span>${new Date().toLocaleTimeString()}</span><b>${fmt(shown)}</b>`; $('hist').prepend(li);
     while ($('hist').children.length > 5) $('hist').lastChild.remove();
